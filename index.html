@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>سامانه اطلاعاتی هکری - Level 9</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Courier New', 'Monaco', monospace;
+        }
+        
+        :root {
+            --matrix-green: #00ff41;
+            --hacker-red: #ff0033;
+            --dark-green: #003b00;
+            --darker-bg: #000;
+            --medium-bg: #0a0a0a;
+            --text-glow: 0 0 10px var(--matrix-green), 0 0 20px var(--matrix-green), 0 0 30px var(--matrix-green);
+            --red-glow: 0 0 10px var(--hacker-red), 0 0 20px var(--hacker-red);
+            --terminal-bg: rgba(0, 20, 0, 0.95);
+        }
+        
+        body {
+            background-color: var(--darker-bg);
+            color: var(--matrix-green);
+            overflow-x: hidden;
+            min-height: 100vh;
+            position: relative;
+            line-height: 1.4;
+        }
+        
+        /* افکت ماتریکس */
+        #matrix-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -2;
+            opacity: 0.4;
+            background: 
+                radial-gradient(circle at 20% 50%, rgba(0, 255, 65, 0.05) 0%, transparent 50%),
+                radial-gradient(circle at 80% 20%, rgba(255, 0, 51, 0.03) 0%, transparent 50%),
+                repeating-linear-gradient(
+                    0deg,
+                    rgba(0, 255, 65, 0.02) 0px,
+                    rgba(0, 255, 65, 0.02) 1px,
+                    transparent 1px,
+                    transparent 2px
+                );
+        }
+        
+        /* کدهای در حال ریزش */
+        .falling-code {
+            position: fixed;
+            top: -100px;
+            color: var(--matrix-green);
+            font-size: 14px;
+            text-shadow: 0 0 5px var(--matrix-green);
+            z-index: -1;
+            opacity: 0.7;
+            user-select: none;
+        }
+        
+        /* هدر */
+        .terminal-header {
+            background: linear-gradient(to bottom, rgba(0, 0, 0, 0.9), rgba(10, 10, 10, 0.8));
+            border-bottom: 3px solid var(--matrix-green);
+            box-shadow: 0 0 30px var(--matrix-green);
+            padding: 15px 20px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .terminal-header::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                repeating-linear-gradient(
+                    90deg,
+                    transparent,
+                    transparent 2px,
+                    rgba(0, 255, 65, 0.03) 2px,
+                    rgba(0, 255, 65, 0.03) 4px
+                );
+            pointer-events: none;
+        }
+        
+        .system-title {
+            font-size: 2.8rem;
+            text-align: center;
+            text-shadow: var(--text-glow);
+            letter-spacing: 5px;
+            margin-bottom: 5px;
+            animation: terminalGlitch 5s infinite;
+            font-weight: bold;
+        }
+        
+        .system-subtitle {
+            text-align: center;
+            color: #b0ffc9;
+            text-shadow: 0 0 5px var(--matrix-green);
+            font-size: 1.1rem;
+            letter-spacing: 3px;
+        }
+        
+        /* خط فرمان */
+        .terminal {
+            background-color: var(--terminal-bg);
+            border: 2px solid var(--matrix-green);
+            box-shadow: 0 0 25px var(--matrix-green), inset 0 0 15px rgba(0, 255, 65, 0.1);
+            margin: 30px auto;
+            max-width: 1400px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .terminal::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                repeating-linear-gradient(
+                    0deg,
+                    rgba(0, 255, 65, 0.03) 0px,
+                    rgba(0, 255, 65, 0.03) 1px,
+                    transparent 1px,
+                    transparent 3px
+                );
+            pointer-events: none;
+        }
+        
+        .terminal-header-bar {
+            background: linear-gradient(to right, #001a00, #003300);
+            border-bottom: 1px solid var(--matrix-green);
+            padding: 10px 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .terminal-title {
+            font-weight: bold;
+            text-shadow: 0 0 5px var(--matrix-green);
+            font-size: 1.2rem;
+        }
+        
+        .terminal-controls {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .terminal-btn {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+        
+        .terminal-close {
+            background-color: #ff5f56;
+        }
+        
+        .terminal-minimize {
+            background-color: #ffbd2e;
+        }
+        
+        .terminal-maximize {
+            background-color: #27c93f;
+        }
+        
+        .terminal-body {
+            padding: 30px;
+        }
+        
+        /* بخش اطلاعات */
+        .info-section {
+            margin-bottom: 40px;
+            border-bottom: 1px solid rgba(0, 255, 65, 0.2);
+            padding-bottom: 25px;
+        }
+        
+        .info-section:last-child {
+            border-bottom: none;
+        }
+        
+        .section-title {
+            color: var(--hacker-red);
+            font-size: 1.8rem;
+            text-shadow: var(--red-glow);
+            margin-bottom: 25px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            letter-spacing: 2px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(255, 0, 51, 0.3);
+        }
+        
+        .section-title i {
+            color: var(--matrix-green);
+        }
+        
+        .data-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+            gap: 20px;
+        }
+        
+        .data-item {
+            background: rgba(0, 30, 0, 0.4);
+            border: 1px solid rgba(0, 255, 65, 0.2);
+            padding: 15px;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s;
+        }
+        
+        .data-item:hover {
+            border-color: var(--matrix-green);
+            box-shadow: 0 0 15px rgba(0, 255, 65, 0.3);
+            transform: translateY(-3px);
+        }
+        
+        .data-item::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 5px;
+            height: 100%;
+            background: linear-gradient(to bottom, transparent, var(--matrix-green), transparent);
+            opacity: 0.5;
+        }
+        
+        .data-label {
+            color: #80ff80;
+            font-size: 1.1rem;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            letter-spacing: 1px;
+        }
+        
+        .data-label i {
+            color: var(--hacker-red);
+            font-size: 1rem;
+        }
+        
+        .data-value {
+            font-size: 1.4rem;
+            color: var(--matrix-green);
+            text-shadow: 0 0 5px var(--matrix-green);
+            font-weight: bold;
+            letter-spacing: 1px;
+            min-height: 35px;
+            display: flex;
+            align-items: center;
+        }
+        
+        .warning-value {
+            color: var(--hacker-red);
+            text-shadow: var(--red-glow);
+            animation: pulseWarning 2s infinite;
+        }
+        
+        /* خط اسکن */
+        .scan-line {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: linear-gradient(to right, transparent, var(--matrix-green), transparent);
+            box-shadow: 0 0 15px var(--matrix-green);
+            z-index: 1000;
+            pointer-events: none;
+            animation: scan 8s linear infinite;
+        }
+        
+        /* اخطارها */
+        .warning-box {
+            background: rgba(60, 0, 0, 0.7);
+            border: 2px solid var(--hacker-red);
+            padding: 20px;
+            margin: 30px 0;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .warning-box::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                repeating-linear-gradient(
+                    45deg,
+                    transparent,
+                    transparent 5px,
+                    rgba(255, 0, 51, 0.05) 5px,
+                    rgba(255, 0, 51, 0.05) 10px
+                );
+            pointer-events: none;
+        }
+        
+        .warning-title {
+            color: var(--hacker-red);
+            font-size: 1.5rem;
+            text-shadow: var(--red-glow);
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        /* انیمیشن‌ها */
+        @keyframes terminalGlitch {
+            0%, 100% { transform: translate(0); text-shadow: var(--text-glow); }
+            1% { transform: translate(-3px, 1px); text-shadow: 0 0 10px #ff0033; }
+            2% { transform: translate(2px, -2px); text-shadow: 0 0 10px #00ccff; }
+            3% { transform: translate(0); text-shadow: var(--text-glow); }
+        }
+        
+        @keyframes scan {
+            0% { top: 0%; }
+            100% { top: 100%; }
+        }
+        
+        @keyframes pulseWarning {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        
+        @keyframes flicker {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+        }
+        
+        /* سیستم وضعیت */
+        .status-bar {
+            background: rgba(0, 20, 0, 0.9);
+            border-top: 1px solid var(--matrix-green);
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+            margin-top: 30px;
+        }
+        
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .status-value {
+            color: var(--matrix-green);
+            font-weight: bold;
+            text-shadow: 0 0 5px var(--matrix-green);
+        }
+        
+        /* طراحی واکنش‌گرا */
+        @media (max-width: 1100px) {
+            .data-grid {
+                grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .system-title {
+                font-size: 2rem;
+                letter-spacing: 3px;
+            }
+            
+            .data-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .terminal-body {
+                padding: 20px;
+            }
+            
+            .status-bar {
+                flex-direction: column;
+                gap: 10px;
+            }
+        }
+        
+        /* علامت خطر */
+        .danger-sign {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(45deg);
+            font-size: 15rem;
+            color: rgba(255, 0, 51, 0.03);
+            z-index: -1;
+            user-select: none;
+            pointer-events: none;
+        }
+        
+        /* جلوه‌های صوتی بصری */
+        .blink {
+            animation: blink 1s infinite;
+        }
+        
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+    </style>
+</head>
+<body>
+    <!-- پس‌زمینه ماتریکس -->
+    <div id="matrix-bg"></div>
+    
+    <!-- کدهای در حال ریزش -->
+    <div id="falling-codes-container"></div>
+    
+    <!-- خط اسکن -->
+    <div class="scan-line"></div>
+    
+    <!-- علامت خطر -->
+    <div class="danger-sign">⚠</div>
+    
+    <!-- هدر -->
+    <div class="terminal-header">
+        <div class="system-title">SYSTEM_HACKER_TERMINAL</div>
+        <div class="system-subtitle">ACCESS LEVEL 9 - RESTRICTED INFORMATION</div>
+    </div>
+    
+    <!-- خط فرمان اصلی -->
+    <div class="terminal">
+        <div class="terminal-header-bar">
+            <div class="terminal-title">user@hacker-terminal:~$ info_system --access-level=9</div>
+            <div class="terminal-controls">
+                <div class="terminal-btn terminal-close"></div>
+                <div class="terminal-btn terminal-minimize"></div>
+                <div class="terminal-btn terminal-maximize"></div>
+            </div>
+        </div>
+        
+        <div class="terminal-body">
+            <!-- اطلاعات هویتی -->
+            <div class="info-section">
+                <div class="section-title">
+                    <i class="fas fa-id-card"></i>
+                    IDENTITY INFORMATION
+                </div>
+                
+                <div class="data-grid">
+                    <div class="data-item">
+                        <div class="data-label">
+                            <i class="fas fa-user"></i>
+                            نام
+                        </div>
+                        <div class="data-value" id="data-name">سعید</div>
+                    </div>
+                    
+                    <div class="data-item">
+                        <div class="data-label">
+                            <i class="fas fa-user"></i>
+                            نام خانوادگی
+                        </div>
+                        <div class="data-value" id="data-family">دهقان دهنوی</div>
+                    </div>
+                    
+                    <div class="data-item">
+                        <div class="data-label">
+                            <i class="fas fa-male"></i>
+                            نام پدر
+                        </div>
+                        <div class="data-value" id="data-father-name">اکبر</div>
+                    </div>
+                    
+                    <div class="data-item">
+                        <div class="data-label">
+                            <i class="fas fa-calendar-day"></i>
+                            تاریخ تولد
+                        </div>
+                        <div class="data-value" id="data-birth-date">۱۳۷۵/۰۲/۱۷</div>
+                    </div>
+                    
+                    <div class="data-item">
+                        <div class="data-label">
+                            <i class="fas fa-fingerprint"></i>
+                            کد ملی
+                        </div>
+                        <div class="data-value" id="data-national-code">۴۴۲۰۵۹۰۴۷۵</div>
+                    </div>
+                    
+                    <div class="data-item">
+                        <div class="data-label">
+                            <i class="fas fa-map-marker-alt"></i>
+                            محل تولد
+                        </div>
+                        <div class="data-value" id="data-birth-place">یزد</div>
+                    </div>
+                    
+                    <div class="data-item">
+                        <div class="data-label">
+                            <i class="fas fa-passport"></i>
+                            محل صدور
+                        </div>
+                        <div class="data-value" id="data-issue-place">یزد</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- اطلاعات خانوادگی -->
+            <div class="info-section">
+                <div class="section-title">
+                    <i class="fas fa-users"></i>
+                    FAMILY INFORMATION
+                </div>
+                
+                <div class="data-grid">
+                    <div class="data-item">
+                        <div class="data-label">
+                            <i class="fas fa-heart"></i>
+                            وضعیت تاهل
+                        </div>
+                        <div class="data-value" id="data-marital-status">مجرد</div>
+                    </div>
+                    
+                    <div class="data-item">
+                        <div class="data-label">
+                            <i class="fas fa-user-friends"></i>
+                            نام همسر
+                        </div>
+                        <div class="data-value" id="data-spouse-name">------</div>
+                    </div>
+                    
+                    <div class="data-item">
+                        <div class="data-label">
+                            <i class="fas fa-baby"></i>
+                            تعداد فرزند
+                        </div>
+                        <div class="data-value" id="data-children-count">-------</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- اطلاعات تحصیلی -->
+            <div class="info-section">
+                <div class="section-title">
+                    <i class="fas fa-graduation-cap"></i>
+                    EDUCATION INFORMATION
+                </div>
+                
+                <div class="data-grid">
+                    <div class="data-item">
+                        <div class="data-label">
+                            <i class="fas fa-certificate"></i>
+                            تحصیلات
+                        </div>
+                        <div class="data-value" id="data-education"> لیسانس</div>
+                    </div>
+                    
+                    <div class="data-item">
+                        <div class="data-label">
+                            <i class="fas fa-book"></i>
+                            رشته تحصیلی
+                        </div>
+                        <div class="data-value" id="data-field">فیزیک</div>
+                    </div>
+                    
+                    <div class="data-item">
+                        <div class="data-label">
+                            <i class="fas fa-university"></i>
+                            محل اخذ مدرک
+                        </div>
+                        <div class="data-value" id="data-certificate-location">دانشگاه فرهنگیان یزد</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- اطلاعات تماس -->
+            <div class="info-section">
+                <div class="section-title">
+                    <i class="fas fa-address-card"></i>
+                    CONTACT INFORMATION
+                </div>
+                
+                <div class="data-grid">
+                    <div class="data-item">
+                        <div class="data-label">
+                            <i class="fas fa-phone"></i>
+                            تلفن منزل
+                        </div>
+                        <div class="data-value" id="data-home-phone">035-37251613</div>
+                    </div>
+                    
+                    <div class="data-item">
+                        <div class="data-label">
+                            <i class="fas fa-mobile-alt"></i>
+                            تلفن همراه
+                        </div>
+                        <div class="data-value" id="data-mobile">09135180447</div>
+                    </div>
+                    
+                    <div class="data-item">
+                        <div class="data-label">
+                            <i class="fas fa-home"></i>
+                            آدرس
+                        </div>
+                        <div class="data-value" id="data-address"> یزد یزد میدان امام حسین (ع) کوچه ی جلوه بن بستم بیست و دوم پلاک ۱۰ </div>
+                    </div>
+                    
+                    <div class="data-item">
+                        <div class="data-label">
+                            <i class="fas fa-mail-bulk"></i>
+                            کدپستی
+                        </div>
+                        <div class="data-value" id="data-postal-code">8916185447</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- اطلاعات نظامی و استعلام -->
+            <div class="info-section">
+                <div class="section-title">
+                    <i class="fas fa-shield-alt"></i>
+                    SECURITY INFORMATION
+                </div>
+                
+                <div class="data-grid">
+                    <div class="data-item">
+                        <div class="data-label">
+                            <i class="fas fa-helmet-battle"></i>
+                            نظام وظیفه
+                        </div>
+                        <div class="data-value" id="data-military-status">معاف</div>
+                    </div>
+                    
+                    <div class="data-item">
+                        <div class="data-label">
+                            <i class="fas fa-search"></i>
+                            وضعیت استعلام
+                        </div>
+                        <div class="data-value warning-value" id="data-inquiry-status">شاغل</div>
+                    </div>
+                    
+                    
+            
+            <!-- اخطار سیستم -->
+            <div class="warning-box">
+                <div class="warning-title">
+                    <i class="fas fa-exclamation-triangle blink"></i>
+                    SYSTEM WARNING
+                </div>
+                <div class="data-value">
+                    هرگونه سوء استفاده  ثبت و پیگرد قانونی خواهد داشت.
+                </div>
+            </div>
+        </div>
+        
+        <!-- وضعیت سیستم -->
+        <div class="status-bar">
+            <div class="status-item">
+                <span>سیستم:</span>
+                <span class="status-value" id="system-status">فعال</span>
+            </div>
+            <div class="status-item">
+                <span>دسترسی:</span>
+                <span class="status-value" id="access-level">ازاد</span>
+            </div>
+            <div class="status-item">
+                <span>رمزنگاری:</span>
+                <span class="status-value" id="encryption-status">AES-512 فعال</span>
+            </div>
+            <div class="status-item">
+                <span>زمان:</span>
+                <span class="status-value" id="current-time">در حال بارگیری...</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ایجاد کدهای در حال ریزش
+        function createFallingCodes() {
+            const container = document.getElementById('falling-codes-container');
+            const chars = "010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101";
+            
+            for (let i = 0; i < 40; i++) {
+                const code = document.createElement('div');
+                code.className = 'falling-code';
+                
+                // محتوای تصادفی از کاراکترها
+                let content = '';
+                const length = Math.floor(Math.random() * 20) + 10;
+                for (let j = 0; j < length; j++) {
+                    content += chars[Math.floor(Math.random() * chars.length)];
+                }
+                
+                code.textContent = content;
+                
+                // موقعیت و سرعت تصادفی
+                const left = Math.random() * 100;
+                const delay = Math.random() * 20;
+                const duration = 5 + Math.random() * 15;
+                
+                code.style.left = left + 'vw';
+                code.style.animationDelay = delay + 's';
+                code.style.animationDuration = duration + 's';
+                code.style.fontSize = (10 + Math.random() * 8) + 'px';
+                code.style.opacity = 0.3 + Math.random() * 0.5;
+                
+                container.appendChild(code);
+            }
+        }
+        
+        // به‌روزرسانی زمان
+        function updateTime() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('fa-IR');
+            document.getElementById('current-time').textContent = timeString;
+            
+            // تغییر تصادفی وضعیت سیستم
+            if (Math.random() > 0.95) {
+                document.getElementById('system-status').textContent = "تحت نظارت";
+                document.getElementById('system-status').classList.add('warning-value');
+            } else {
+                document.getElementById('system-status').textContent = "فعال";
+                document.getElementById('system-status').classList.remove('warning-value');
+            }
+        }
+        
+        // جلوه چشمک زدن برای برخی عناصر
+        function randomFlicker() {
+            const items = document.querySelectorAll('.data-item');
+            const randomIndex = Math.floor(Math.random() * items.length);
+            
+            items[randomIndex].style.animation = 'flicker 0.3s';
+            setTimeout(() => {
+                items[randomIndex].style.animation = '';
+            }, 300);
+        }
+        
+        // تغییر تصادفی برخی مقادیر (شبیه‌سازی هک)
+        function randomValueChange() {
+            const values = document.querySelectorAll('.data-value');
+            const randomIndex = Math.floor(Math.random() * values.length);
+            const originalText = values[randomIndex].textContent;
+            
+            // فقط برای نمایش جلوه هک - بعد از 1 ثانیه برمی‌گردد
+            if (!values[randomIndex].classList.contains('warning-value')) {
+                const glitchChars = "!@#$%^&*()_+-=[]{}|;:,.<>?/~`";
+                let glitchText = '';
+                for (let i = 0; i < originalText.length; i++) {
+                    if (Math.random() > 0.7) {
+                        glitchText += glitchChars[Math.floor(Math.random() * glitchChars.length)];
+                    } else {
+                        glitchText += originalText[i];
+                    }
+                }
+                
+                values[randomIndex].textContent = glitchText;
+                values[randomIndex].style.color = '#ff0033';
+                
+                setTimeout(() => {
+                    values[randomIndex].textContent = originalText;
+                    values[randomIndex].style.color = '';
+                }, 1000);
+            }
+        }
+        
+        // راه‌اندازی افکت‌ها
+        createFallingCodes();
+        setInterval(updateTime, 1000);
+        setInterval(randomFlicker, 3000);
+        setInterval(randomValueChange, 5000);
+        
+        // بارگذاری اولیه زمان
+        updateTime();
+        
+        // افکت تایپ برای برخی عناصر
+        function typeWriterEffect(element) {
+            const text = element.textContent;
+            element.textContent = '';
+            let i = 0;
+            
+            function type() {
+                if (i < text.length) {
+                    element.textContent += text.charAt(i);
+                    i++;
+                    setTimeout(type, 50);
+                }
+            }
+            
+            // تاخیر تصادفی برای جلوه بهتر
+            setTimeout(type, Math.random() * 2000);
+        }
+        
+        // اعمال افکت تایپ روی مقادیر مهم
+        const importantValues = document.querySelectorAll('.data-value');
+        importantValues.forEach(value => {
+            typeWriterEffect(value);
+        });
+    </script>
+</body>
+</html>
